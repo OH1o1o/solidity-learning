@@ -1,0 +1,37 @@
+name: Verify the Lock project
+on:
+  push:
+    branches: [verify-hardhat-2-22]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check out the submission
+        uses: actions/checkout@v6
+        with:
+          ref: '8dbd8ee61f7b2052a8a6a72db576e8d7cd156482'
+          persist-credentials: false
+      - name: Use Node.js 20.19.4
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20.19.4'
+          package-manager-cache: false
+      - name: Verify files and install locked dependencies
+        run: |
+          test "$(git rev-parse 'HEAD^{tree}')" = "8a85b1805b64d2fd8cb02edcc01f1e521e147dab"
+          node --version
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls --depth=0 hardhat @nomicfoundation/hardhat-toolbox ethers
+          test "$(npx hardhat --version)" = "2.22.19"
+      - name: Run all nine Lock tests
+        run: |
+          set -o pipefail
+          npx hardhat test | tee "$RUNNER_TEMP/test-output.txt"
+          grep -F '9 passing' "$RUNNER_TEMP/test-output.txt"
+      - name: Check TypeScript
+        run: npx tsc --noEmit
+      - name: Check deployment on the in-process Hardhat network
+        run: npx hardhat ignition deploy ./ignition/modules/Lock.ts --network hardhat
